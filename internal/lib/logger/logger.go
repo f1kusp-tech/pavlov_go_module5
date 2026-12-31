@@ -23,20 +23,9 @@ func SetupLogger(env string) *slog.Logger {
 	case envProd:
 		log = slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo}))
 	default:
-		// На всякий случай создаем дефолтный логгер вместо nil
 		log = slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	}
 	return log
-}
-
-func LoggingMiddleware(log *slog.Logger, next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		log.Info("HTTP request:",
-			slog.String("method", r.Method),
-			slog.String("url", r.URL.Path),
-		)
-		next.ServeHTTP(w, r)
-	})
 }
 
 func CustomLogger(log *slog.Logger) func(http.Handler) http.Handler {

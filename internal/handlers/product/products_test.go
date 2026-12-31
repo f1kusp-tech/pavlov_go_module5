@@ -18,9 +18,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// Get Product - Ready
 func TestGetAllProducts_Success(t *testing.T) {
-	// Мокаем storage — он вернёт один продукт.
 	mock := &ProductsMock{
 		GetAllProductsFunc: func(ctx context.Context) ([]models.Product, error) {
 			return []models.Product{
@@ -29,38 +27,31 @@ func TestGetAllProducts_Success(t *testing.T) {
 		},
 	}
 
-	// Создаем HTTP-запрос GET /products
 	req := httptest.NewRequest(http.MethodGet, "/products", nil)
 	w := httptest.NewRecorder()
 
-	// Создаем хендлер с мок-хранилищем
 	handler := New(slog.Default(), mock)
 
-	// Вызываем метод GetAllProducts, который является http.HandlerFunc
 	handler.GetAllProducts(w, req)
 
-	// Проверяем HTTP-код
 	require.JSONEq(t, `[{"ID":1,"Name":"Dog Food","Price":15,"Stock":0}]`, w.Body.String())
 	if w.Code != http.StatusOK {
 		t.Fatalf("expected status 200, got %d", w.Code)
 	}
 }
 func TestGetAllProducts_Error(t *testing.T) {
-	// Мокаем storage — он будет возвращать ошибку
 	mock := &ProductsMock{
 		GetAllProductsFunc: func(ctx context.Context) ([]models.Product, error) {
 			return nil, errors.New("DB error")
 		},
 	}
 
-	// Создаем запрос
 	req := httptest.NewRequest(http.MethodGet, "/products", nil)
 	w := httptest.NewRecorder()
 
 	handler := New(slog.Default(), mock)
 	handler.GetAllProducts(w, req)
 
-	// Ожидаем HTTP 500
 	if w.Code != http.StatusInternalServerError {
 		t.Fatalf("expected 500, got %d", w.Code)
 	}
