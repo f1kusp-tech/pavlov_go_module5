@@ -3,23 +3,35 @@ package postgres
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type Storage struct {
-	db *pgxpool.Pool
+	db      *pgxpool.Pool
+	timeout time.Duration
 }
 
-func New(ctx context.Context, databaseUrl string) (*Storage, error) {
+func New(ctx context.Context, databaseURL string, timeout time.Duration) (*Storage, error) {
 	const fn = "storage.postgres.New"
 
-	db, err := pgxpool.New(ctx, databaseUrl)
+	if timeout <= 0 {
+		return nil, fmt.Errorf("%s: database timeout must be positive", fn)
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+
+	db, err := pgxpool.New(ctx, databaseURL)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", fn, err)
 	}
 
-	return &Storage{db: db}, nil
+	if err := db.Ping(ctx); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("%s: ping: %w", fn, err)
+	}
+	return &Storage{db: db, timeout: timeout}, nil
 }
 
 func (s *Storage) Close() error {

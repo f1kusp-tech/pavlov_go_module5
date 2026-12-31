@@ -4,12 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"go-pet-shop/internal/models"
-)
 
-var (
-	ErrNotFound     = errors.New("not found")
-	ErrInvalidInput = errors.New("invalid input")
+	"go-pet-shop/internal/models"
+	"go-pet-shop/internal/storage"
+
+	"github.com/jackc/pgx/v5"
 )
 
 // ❗ Памятка - Контекст не должен создаваться через context.Background() внутри методов.
@@ -18,6 +17,9 @@ var (
 // с “вечным” background-контекстом.
 // GetAllProducts - получает все продукты
 func (s *Storage) GetAllProducts(ctx context.Context) ([]models.Product, error) {
+	ctx, cancel := context.WithTimeout(ctx, s.timeout)
+	defer cancel()
+
 	const fn = "storage.postgres.product.GetAllProducts"
 
 	rows, err := s.db.Query(ctx, `SELECT id, name, price, stock FROM products ORDER BY id`)
@@ -26,7 +28,7 @@ func (s *Storage) GetAllProducts(ctx context.Context) ([]models.Product, error) 
 	}
 	defer rows.Close()
 
-	var products []models.Product
+	products := []models.Product{}
 	for rows.Next() {
 		var p models.Product
 		if err := rows.Scan(&p.ID, &p.Name, &p.Price, &p.Stock); err != nil {
@@ -45,6 +47,9 @@ func (s *Storage) GetAllProducts(ctx context.Context) ([]models.Product, error) 
 
 // CreateProduct - создает продукт и возвращает его ID
 func (s *Storage) CreateProduct(ctx context.Context, p models.Product) (int, error) {
+	ctx, cancel := context.WithTimeout(ctx, s.timeout)
+	defer cancel()
+
 	const fn = "storage.postgres.product.CreateProduct"
 
 	var id int
@@ -61,6 +66,9 @@ func (s *Storage) CreateProduct(ctx context.Context, p models.Product) (int, err
 
 // DeleteProduct - удаляет продукт по ID
 func (s *Storage) DeleteProduct(ctx context.Context, id int) error {
+	ctx, cancel := context.WithTimeout(ctx, s.timeout)
+	defer cancel()
+
 	const fn = "storage.postgres.product.DeleteProduct"
 
 	cmd, err := s.db.Exec(ctx,
@@ -71,7 +79,7 @@ func (s *Storage) DeleteProduct(ctx context.Context, id int) error {
 	}
 
 	if cmd.RowsAffected() == 0 {
-		return fmt.Errorf("%s: %w: id=%d", fn, ErrNotFound, id)
+		return fmt.Errorf("%s: %w: id=%d", fn, storage.ErrNotFound, id)
 	}
 
 	return nil
@@ -79,6 +87,9 @@ func (s *Storage) DeleteProduct(ctx context.Context, id int) error {
 
 // UpdateProduct - обновляет продукт
 func (s *Storage) UpdateProduct(ctx context.Context, p models.Product) error {
+	ctx, cancel := context.WithTimeout(ctx, s.timeout)
+	defer cancel()
+
 	const fn = "storage.postgres.product.UpdateProduct"
 
 	cmd, err := s.db.Exec(ctx,
@@ -89,8 +100,24 @@ func (s *Storage) UpdateProduct(ctx context.Context, p models.Product) error {
 	}
 
 	if cmd.RowsAffected() == 0 {
-		return fmt.Errorf("%s: %w: id=%d", fn, ErrNotFound, p.ID)
+		return fmt.Errorf("%s: %w: id=%d", fn, storage.ErrNotFound, p.ID)
 	}
 
 	return nil
+}
+
+func (s *Storage) GetProductByID(ctx context.Context, id int) (models.Product, error) {
+	ctx, cancel := context.WithTimeout(ctx, s.timeout)
+	defer cancel()
+
+	var p models.Product
+	err := s.db.QueryRow(ctx, `SELECT id, name, price, stock FROM products WHERE id = $1`, id).
+		Scan(&p.ID, &p.Name, &p.Price, &p.Stock)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return models.Product{}, storage.ErrNotFound
+	}
+	if err != nil {
+		return models.Product{}, fmt.Errorf("get product: %w", err)
+	}
+	return p, nil
 }

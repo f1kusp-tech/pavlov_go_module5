@@ -33,7 +33,7 @@ func LoggingMiddleware(log *slog.Logger, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		log.Info("HTTP request:",
 			slog.String("method", r.Method),
-			slog.String("url", r.URL.String()),
+			slog.String("url", r.URL.Path),
 		)
 		next.ServeHTTP(w, r)
 	})
@@ -49,7 +49,7 @@ func CustomLogger(log *slog.Logger) func(http.Handler) http.Handler {
 
 			log.Info("HTTP response",
 				slog.String("method", r.Method),
-				slog.String("url", r.URL.String()),
+				slog.String("url", r.URL.Path),
 				slog.Int("status", ww.Status()),
 				slog.Int("bytes", ww.BytesWritten()),
 				slog.Duration("duration", time.Since(start)),

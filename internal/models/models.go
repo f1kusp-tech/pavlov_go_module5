@@ -1,11 +1,15 @@
 package models
 
-import "time"
+import (
+	"time"
+
+	"github.com/jackc/pgx/v5/pgtype"
+)
 
 type Product struct {
 	ID    int
 	Name  string
-	Price float64
+	Price pgtype.Numeric
 	Stock int // количество на складе
 }
 

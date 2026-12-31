@@ -18,3 +18,8 @@ tasks:
     desc: "Run linters on the codebase"
     cmds:
       - golangci-lint run ./...
+
+  integration:
+    desc: "Run storage tests against a temporary PostgreSQL 16 container"
+    cmds:
+      - sh scripts/integration.sh

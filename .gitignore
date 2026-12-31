@@ -1,2 +1,5 @@
 .vscode
 .env
+.idea/
+*.session.sql
+__debug_bin*

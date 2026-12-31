@@ -2,17 +2,19 @@ package main
 
 import (
 	"context"
-	"go-pet-shop/internal/config"
-	"go-pet-shop/internal/handlers"
-	"go-pet-shop/internal/handlers/product"
-	"go-pet-shop/internal/lib/logger"
-	"go-pet-shop/internal/storage/postgres"
 	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
 	"time"
+
+	"go-pet-shop/internal/config"
+	"go-pet-shop/internal/handlers"
+	"go-pet-shop/internal/handlers/product"
+	"go-pet-shop/internal/handlers/user"
+	"go-pet-shop/internal/lib/logger"
+	"go-pet-shop/internal/storage/postgres"
 
 	"github.com/go-chi/chi"
 	"github.com/go-chi/chi/middleware"
@@ -26,10 +28,7 @@ func main() {
 	log.Info("starting the project...", slog.String("env", cfg.Env))
 
 	// Settings and started database
-	ctx, cancel := context.WithTimeout(context.Background(), cfg.DatabaseTimeout)
-	defer cancel()
-
-	storage, err := postgres.New(ctx, cfg.DatabaseURL)
+	storage, err := postgres.New(context.Background(), cfg.DatabaseURL, cfg.DatabaseTimeout)
 	if err != nil {
 		log.Error("failed to init storage", slog.String("error", err.Error()))
 		os.Exit(1)
@@ -47,23 +46,26 @@ func main() {
 	// Middlewares
 	router.Use(middleware.RequestID)
 	router.Use(middleware.Recoverer)
-	router.Use(middleware.URLFormat)
 	router.Use(logger.CustomLogger(log))
 
 	// Handlers
 	productHandler := product.New(log, storage)
 	router.Get("/health", handlers.StatusHandler)
 	router.Get("/products", productHandler.GetAllProducts)
+	router.Get("/products/{id}", productHandler.GetProductByID)
 	router.Post("/products", productHandler.CreateProduct)
 	router.Delete("/products/{id}", productHandler.DeleteProduct)
 	router.Put("/products/{id}", productHandler.UpdateProduct)
+	userHandler := user.New(log, storage)
+	router.Post("/users", userHandler.CreateUser)
+	router.Get("/users", userHandler.GetAllUsers)
 
 	// Settings and started server
 	srv := &http.Server{
 		Addr:         cfg.Address,
 		Handler:      router,
 		ReadTimeout:  cfg.Timeout,
-		WriteTimeout: cfg.Timeout,
+		WriteTimeout: cfg.Timeout + cfg.DatabaseTimeout,
 		IdleTimeout:  cfg.IdleTimeout,
 	}
 
@@ -84,7 +86,7 @@ func main() {
 
 	log.Info("Shutting down server...")
 
-	ctx, cancel = context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
 	if err := srv.Shutdown(ctx); err != nil {

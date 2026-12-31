@@ -1,0 +1,6 @@
+.env*
+.git
+.idea
+.vscode
+*.session.sql
+**/__debug_bin*
