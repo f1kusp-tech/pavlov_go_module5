@@ -48,13 +48,16 @@ func (s *Storage) PlaceOrder(ctx context.Context, userEmail string, items []mode
 			return fmt.Errorf("insert order: %w", err)
 		}
 		for _, item := range items {
-			_, err = tx.Exec(ctx, "INSERT INTO order_items (order_id,product_id,quantity) VALUES ($1,$2,$3)", id, item.ProductID, item.Quantity)
+			result, err := tx.Exec(ctx, "INSERT INTO order_items (order_id,product_id,quantity) VALUES ($1,$2,$3)", id, item.ProductID, item.Quantity)
 			if err != nil {
 				return fmt.Errorf("insert item: %w", err)
 			}
+			if result.RowsAffected() != 1 {
+				return errors.New("order item was not inserted")
+			}
 		}
 		// Цены заблокированных товаров не изменятся до конца транзакции.
-		_, err = tx.Exec(ctx, `
+		payment, err := tx.Exec(ctx, `
  WITH priced AS (
    UPDATE orders SET total_price = (
      SELECT SUM(p.price * i.quantity)
@@ -66,6 +69,9 @@ func (s *Storage) PlaceOrder(ctx context.Context, userEmail string, items []mode
  SELECT id, total_price, 'paid' FROM priced`, id)
 		if err != nil {
 			return fmt.Errorf("record payment: %w", err)
+		}
+		if payment.RowsAffected() != 1 {
+			return errors.New("payment was not recorded")
 		}
 		return nil
 	})

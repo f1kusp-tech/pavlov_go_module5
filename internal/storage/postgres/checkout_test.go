@@ -21,7 +21,7 @@ func testCheckout(t *testing.T, s *Storage) {
 		require.NoError(t, err)
 		return id
 	}
-	a, b := product("A", "0.29", 3), product("B", "5.15", 1)
+	a, b := product("A", "0.29", 4), product("B", "5.15", 1)
 	items := []models.OrderItem{{ProductID: a, Quantity: 2}, {ProductID: b, Quantity: 1}}
 	snapshot := func() []int {
 		var x, y, orders, lines, payments int
@@ -34,9 +34,12 @@ func testCheckout(t *testing.T, s *Storage) {
 	before := snapshot()
 	_, err := s.PlaceOrder(ctx, "missing@example.com", items)
 	require.ErrorIs(t, err, storage.ErrNotFound)
+	_, err = s.PlaceOrder(ctx, email, []models.OrderItem{items[0], {ProductID: 2147483647, Quantity: 1}})
+	require.ErrorIs(t, err, storage.ErrNotFound)
+	require.Equal(t, before, snapshot())
 	_, err = s.PlaceOrder(ctx, email, []models.OrderItem{items[0], {ProductID: b, Quantity: 2}})
 	require.ErrorIs(t, err, storage.ErrInsufficientStock)
-	_, err = s.PlaceOrder(ctx, email, []models.OrderItem{items[0], items[0]})
+	_, err = s.PlaceOrder(ctx, email, []models.OrderItem{items[0], {ProductID: a, Quantity: 3}})
 	require.ErrorIs(t, err, storage.ErrInsufficientStock)
 	require.Equal(t, before, snapshot())
 
@@ -55,10 +58,16 @@ func testCheckout(t *testing.T, s *Storage) {
 		id  int
 		err error
 	}
+	start := make(chan struct{})
 	results := make(chan result, 2)
 	for range 2 {
-		go func() { id, err := s.PlaceOrder(ctx, email, items); results <- result{id, err} }()
+		go func() {
+			<-start
+			id, err := s.PlaceOrder(ctx, email, items)
+			results <- result{id, err}
+		}()
 	}
+	close(start)
 	win, lose := <-results, <-results
 	if win.err != nil {
 		win, lose = lose, win
@@ -66,11 +75,18 @@ func testCheckout(t *testing.T, s *Storage) {
 	require.NoError(t, win.err)
 	require.ErrorIs(t, lose.err, storage.ErrInsufficientStock)
 	require.ErrorIs(t, s.AddOrderItem(ctx, models.OrderItem{OrderID: win.id, ProductID: a, Quantity: 1}), storage.ErrOrderPaid)
-	require.Equal(t, []int{1, 0, before[2] + 1, before[3] + 2, before[4] + 1}, snapshot())
+	require.Equal(t, []int{2, 0, before[2] + 1, before[3] + 2, before[4] + 1}, snapshot())
 	var paid bool
 	err = s.db.QueryRow(ctx, `SELECT o.total_price=5.73 AND t.amount=o.total_price AND t.status='paid'
  FROM orders o JOIN transactions t ON t.order_id=o.id JOIN users u ON u.id=o.user_id
  WHERE o.id=$1 AND u.email=$2`, win.id, email).Scan(&paid)
 	require.NoError(t, err)
 	require.True(t, paid)
+	lines, err := s.GetOrderItemsByOrderID(ctx, win.id)
+	require.NoError(t, err)
+	require.Len(t, lines, len(items))
+	for n, line := range lines {
+		require.Equal(t, items[n].ProductID, line.ProductID)
+		require.Equal(t, items[n].Quantity, line.Quantity)
+	}
 }

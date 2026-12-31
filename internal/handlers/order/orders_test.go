@@ -48,6 +48,10 @@ func TestOrders(t *testing.T) {
 		code               int
 		want               string
 	}{
+		{"POST", "/orders/checkout", `{"email":"bad","items":[{"product_id":2,"quantity":1}]}`, 400, ""},
+		{"POST", "/orders/checkout", `{"email":"a@example.com","items":[{"product_id":2,"quantity":1,"price":0}]}`, 400, ""},
+		{"POST", "/orders/checkout", `{"email":"missing@example.com","items":[{"product_id":2,"quantity":1}]}`, 404, ""},
+		{"POST", "/orders/checkout", `{"email":"error@example.com","items":[{"product_id":2,"quantity":1}]}`, 500, ""},
 		{"POST", "/orders/checkout", `{"email":"a@example.com","items":[{"product_id":2,"quantity":1}]}`, 201, `{"id":9}`},
 		{"POST", "/orders/checkout", `{"email":"a@example.com","items":[{"product_id":2,"quantity":3}]}`, 409, ""},
 		{"POST", "/orders/checkout", `{"email":"a@example.com","items":[]}`, 400, ""},
@@ -81,6 +85,12 @@ func TestOrders(t *testing.T) {
 }
 
 func (f fakeOrders) PlaceOrder(_ context.Context, email string, items []models.OrderItem) (int, error) {
+	switch email {
+	case "missing@example.com":
+		return 0, storage.ErrNotFound
+	case "error@example.com":
+		return 0, context.DeadlineExceeded
+	}
 	require.Equal(f.t, "a@example.com", email)
 	require.Len(f.t, items, 1)
 	require.Equal(f.t, 2, items[0].ProductID)
