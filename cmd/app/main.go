@@ -11,6 +11,7 @@ import (
 
 	"go-pet-shop/internal/config"
 	"go-pet-shop/internal/handlers"
+	"go-pet-shop/internal/handlers/order"
 	"go-pet-shop/internal/handlers/product"
 	"go-pet-shop/internal/handlers/user"
 	"go-pet-shop/internal/lib/logger"
@@ -59,6 +60,7 @@ func main() {
 	userHandler := user.New(log, storage)
 	router.Post("/users", userHandler.CreateUser)
 	router.Get("/users", userHandler.GetAllUsers)
+	order.New(log, storage).RegisterRoutes(router)
 
 	// Settings and started server
 	srv := &http.Server{

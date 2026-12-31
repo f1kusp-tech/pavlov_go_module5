@@ -74,6 +74,9 @@ func (s *Storage) DeleteProduct(ctx context.Context, id int) error {
 	cmd, err := s.db.Exec(ctx,
 		`DELETE FROM products WHERE id = $1`,
 		id)
+	if foreignKeyViolation(err) {
+		return storage.ErrProductInUse
+	}
 	if err != nil {
 		return fmt.Errorf("%s: %w", fn, err)
 	}

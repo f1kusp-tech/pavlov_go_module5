@@ -6,6 +6,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"net/mail"
 
 	"go-pet-shop/internal/storage"
 
@@ -29,6 +30,9 @@ func BadRequest(w http.ResponseWriter, r *http.Request, message string) {
 
 func StorageError(w http.ResponseWriter, r *http.Request, log *slog.Logger, err error) {
 	switch {
+	case errors.Is(err, storage.ErrProductInUse):
+		render.Status(r, http.StatusConflict)
+		render.JSON(w, r, map[string]string{"error": "Product is referenced by an order"})
 	case errors.Is(err, storage.ErrNotFound):
 		render.Status(r, http.StatusNotFound)
 		render.JSON(w, r, map[string]string{"error": "Not found"})
@@ -41,4 +45,9 @@ func StorageError(w http.ResponseWriter, r *http.Request, log *slog.Logger, err 
 		render.Status(r, http.StatusInternalServerError)
 		render.JSON(w, r, map[string]string{"error": "Internal server error"})
 	}
+}
+
+func ValidEmail(email string) bool {
+	addr, err := mail.ParseAddress(email)
+	return err == nil && addr.Address == email && len(email) <= 254
 }

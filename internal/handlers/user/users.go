@@ -4,7 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
-	"net/mail"
+
 	"net/url"
 	"strings"
 
@@ -27,11 +27,6 @@ type Handler struct {
 
 func New(log *slog.Logger, storage Users) *Handler { return &Handler{log: log, storage: storage} }
 
-func validEmail(email string) bool {
-	addr, err := mail.ParseAddress(email)
-	return err == nil && addr.Address == email && len(email) <= 254
-}
-
 func (h *Handler) CreateUser(w http.ResponseWriter, r *http.Request) {
 	var u models.User
 	if !handlers.Decode(w, r, &u) {
@@ -39,7 +34,7 @@ func (h *Handler) CreateUser(w http.ResponseWriter, r *http.Request) {
 	}
 	u.Name = strings.TrimSpace(u.Name)
 	u.Email = strings.TrimSpace(u.Email)
-	if u.Name == "" || strings.ContainsRune(u.Name, 0) || !validEmail(u.Email) {
+	if u.Name == "" || strings.ContainsRune(u.Name, 0) || !handlers.ValidEmail(u.Email) {
 		handlers.BadRequest(w, r, "Name and valid email required")
 		return
 	}
@@ -72,7 +67,7 @@ func (h *Handler) GetAllUsers(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) GetUserByEmail(w http.ResponseWriter, r *http.Request) {
 	emails := r.URL.Query()["email"]
-	if len(emails) != 1 || !validEmail(emails[0]) {
+	if len(emails) != 1 || !handlers.ValidEmail(emails[0]) {
 		handlers.BadRequest(w, r, "Valid email required")
 		return
 	}

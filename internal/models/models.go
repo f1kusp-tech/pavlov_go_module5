@@ -20,15 +20,15 @@ type User struct {
 }
 
 type Order struct {
-	ID         int
-	UserID     int
-	TotalPrice float64
-	CreatedAt  time.Time
+	ID         int            `json:"id"`
+	UserID     int            `json:"user_id"`
+	TotalPrice pgtype.Numeric `json:"total_price"`
+	CreatedAt  time.Time      `json:"created_at"`
 }
 
 type OrderItem struct {
-	ID        int
-	OrderID   int
-	ProductID int
-	Quantity  int
+	ID        int `json:"id"`
+	OrderID   int `json:"order_id"`
+	ProductID int `json:"product_id"`
+	Quantity  int `json:"quantity"`
 }
