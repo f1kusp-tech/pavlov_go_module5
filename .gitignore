@@ -3,3 +3,12 @@
 .idea/
 *.session.sql
 __debug_bin*
+.env.*
+!.env.example
+.DS_Store
+*.log
+*.test
+coverage.out
+/coverage.html
+/go-pet-shop
+/migrator

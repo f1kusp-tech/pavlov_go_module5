@@ -1,6 +1,11 @@
-.env*
-.git
-.idea
-.vscode
-*.session.sql
+*
+!go.mod
+!go.sum
+!cmd/
+!config/
+!internal/
+!migrations/
+**/.env*
+**/*.session.sql
 **/__debug_bin*
+**/.DS_Store
