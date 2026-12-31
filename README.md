@@ -41,7 +41,7 @@ curl -i http://127.0.0.1:8080/health
 | DELETE | `/products/{id}` | Подтверждение удаления |
 | POST | `/users` | Регистрация пользователя с уникальным email |
 | GET | `/users` | Все пользователи в порядке ID |
-| GET | `/users?email=ann@example.com` | Один пользователь по точному адресу |
+| GET | `/users/{email}` | Один пользователь по точному адресу |
 
 При создании и замене товара обязательны непустое название, неотрицательная цена и целочисленный остаток от нуля. Цена передаётся числом в обычной десятичной записи, например `12.50`. Тип `pgtype.Numeric` сохраняет точность PostgreSQL `NUMERIC`.
 
@@ -52,7 +52,7 @@ base=http://127.0.0.1:8080
 curl -i -H 'Content-Type: application/json' -d '{"name":"Миска","price":299.90,"stock":5}' "$base/products"
 curl -i "$base/products"
 curl -i -H 'Content-Type: application/json' -d '{"name":"Анна","email":"ann@example.com"}' "$base/users"
-curl -i -G --data-urlencode 'email=ann@example.com' "$base/users"
+curl -i "$base/users/ann@example.com"
 ```
 
 Создание возвращает `201`, остальные успешные операции — `200`. Некорректные данные и повторная регистрация email возвращают `400`, отсутствующая запись — `404`, внутренняя ошибка — `500`. Пустые списки возвращаются как `[]`.

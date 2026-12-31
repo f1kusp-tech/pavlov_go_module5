@@ -56,10 +56,7 @@ func main() {
 	router.Post("/products", productHandler.CreateProduct)
 	router.Delete("/products/{id}", productHandler.DeleteProduct)
 	router.Put("/products/{id}", productHandler.UpdateProduct)
-	userHandler := user.New(log, storage)
-	router.Post("/users", userHandler.CreateUser)
-	router.Get("/users", userHandler.GetAllUsers)
-
+	user.New(log, storage).RegisterRoutes(router)
 	// Settings and started server
 	srv := &http.Server{
 		Addr:         cfg.Address,
