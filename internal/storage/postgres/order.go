@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"go-pet-shop/internal/models"
 	"go-pet-shop/internal/storage"
@@ -78,15 +79,35 @@ func (s *Storage) GetOrdersByUserEmail(ctx context.Context, email string) ([]mod
 	defer cancel()
 
 	rows, err := s.db.Query(ctx, `
- SELECT o.id, o.user_id, o.total_price, o.created_at
- FROM users AS u JOIN orders AS o ON o.user_id = u.id
+ SELECT o.id, u.id, o.total_price, o.created_at
+ FROM users AS u LEFT JOIN orders AS o ON o.user_id = u.id
  WHERE u.email = $1 ORDER BY o.id`, email)
 	if err != nil {
 		return nil, fmt.Errorf("list orders: %w", err)
 	}
-	orders, err := pgx.CollectRows(rows, pgx.RowToStructByPos[models.Order])
-	if err != nil {
+	defer rows.Close()
+	var orders []models.Order
+	for rows.Next() {
+		var order models.Order
+		var id *int
+		var createdAt *time.Time
+		if err := rows.Scan(&id, &order.UserID, &order.TotalPrice, &createdAt); err != nil {
+			return nil, fmt.Errorf("scan order: %w", err)
+		}
+		if id == nil {
+			return []models.Order{}, nil
+		}
+		if createdAt != nil {
+			order.CreatedAt = *createdAt
+		}
+		order.ID = *id
+		orders = append(orders, order)
+	}
+	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("read orders: %w", err)
+	}
+	if orders == nil {
+		return nil, storage.ErrNotFound
 	}
 	return orders, nil
 }
