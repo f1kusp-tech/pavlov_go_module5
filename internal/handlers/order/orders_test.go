@@ -48,14 +48,14 @@ func TestOrders(t *testing.T) {
 		code               int
 		want               string
 	}{
-		{"POST", "/orders/checkout", `{"email":"bad","items":[{"product_id":2,"quantity":1}]}`, 400, ""},
-		{"POST", "/orders/checkout", `{"email":"a@example.com","items":[{"product_id":2,"quantity":1,"price":0}]}`, 400, ""},
-		{"POST", "/orders/checkout", `{"email":"missing@example.com","items":[{"product_id":2,"quantity":1}]}`, 404, ""},
-		{"POST", "/orders/checkout", `{"email":"error@example.com","items":[{"product_id":2,"quantity":1}]}`, 500, ""},
-		{"POST", "/orders/checkout", `{"email":"a@example.com","items":[{"product_id":2,"quantity":1}]}`, 201, `{"id":9}`},
-		{"POST", "/orders/checkout", `{"email":"a@example.com","items":[{"product_id":2,"quantity":3}]}`, 409, ""},
-		{"POST", "/orders/checkout", `{"email":"a@example.com","items":[]}`, 400, ""},
-		{"POST", "/orders/checkout", `{"email":"a@example.com","items":[{"product_id":2,"quantity":-1}]}`, 400, ""},
+		{"POST", "/checkout", `{"email":"bad","items":[{"product_id":2,"quantity":1}]}`, 400, ""},
+		{"POST", "/checkout", `{"email":"a@example.com","items":[{"product_id":2,"quantity":1,"price":0}]}`, 400, ""},
+		{"POST", "/checkout", `{"email":"missing@example.com","items":[{"product_id":2,"quantity":1}]}`, 404, ""},
+		{"POST", "/checkout", `{"email":"error@example.com","items":[{"product_id":2,"quantity":1}]}`, 500, ""},
+		{"POST", "/checkout", `{"email":"a@example.com","items":[{"product_id":2,"quantity":1}]}`, 201, `{"id":9}`},
+		{"POST", "/checkout", `{"email":"a@example.com","items":[{"product_id":2,"quantity":3}]}`, 409, ""},
+		{"POST", "/checkout", `{"email":"a@example.com","items":[]}`, 400, ""},
+		{"POST", "/checkout", `{"email":"a@example.com","items":[{"product_id":2,"quantity":-1}]}`, 400, ""},
 		{"POST", "/orders", `{"user_id":3}`, 201, `{"id":7}`},
 		{"POST", "/orders", `{"user_id":0}`, 400, ""},
 		{"POST", "/orders", `{"user_id":3,"total_price":1}`, 400, ""},
@@ -67,9 +67,9 @@ func TestOrders(t *testing.T) {
 		{"GET", "/orders/9", "", 500, ""},
 		{"GET", "/orders/7/items", "", 200, "[]"},
 		{"GET", "/orders/-1/items", "", 400, ""},
-		{"GET", "/orders?email=a%2Bb@example.com", "", 200, "[]"},
-		{"GET", "/orders?email=x", "", 400, ""},
-		{"GET", "/orders", "", 400, ""},
+		{"GET", "/users/a%2Bb@example.com/orders", "", 200, "[]"},
+		{"GET", "/users/x/orders", "", 400, ""},
+		{"GET", "/users/a+b@example.com/orders", "", 200, "[]"},
 	} {
 		t.Run(tc.method+" "+tc.path, func(t *testing.T) {
 			router := chi.NewRouter()

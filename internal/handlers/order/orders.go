@@ -32,9 +32,9 @@ func New(log *slog.Logger, storage Orders) *Handler {
 }
 
 func (h *Handler) RegisterRoutes(r chi.Router) {
-	r.Post("/orders/checkout", h.PlaceOrder)
+	r.Post("/checkout", h.PlaceOrder)
 	r.Post("/orders", h.CreateOrder)
-	r.Get("/orders", h.GetOrdersByUserEmail)
+	r.Get("/users/{email}/orders", h.GetOrdersByUserEmail)
 	r.Get("/orders/{id}", h.GetOrderByID)
 	r.Post("/orders/{id}/items", h.AddOrderItem)
 	r.Get("/orders/{id}/items", h.GetOrderItemsByOrderID)
@@ -108,7 +108,7 @@ func (h *Handler) GetOrderByID(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) GetOrdersByUserEmail(w http.ResponseWriter, r *http.Request) {
-	email, ok := handlers.EmailQuery(w, r)
+	email, ok := handlers.EmailFromPath(w, r)
 	if !ok {
 		return
 	}

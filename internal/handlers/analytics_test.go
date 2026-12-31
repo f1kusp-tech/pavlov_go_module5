@@ -32,12 +32,12 @@ func TestAnalytics(t *testing.T) {
 		status int
 		body   string
 	}{
-		{"/orders/history?email=a%2Bb@example.com", nil, 200, "[]"},
-		{"/orders/history?email=unknown@example.com", nil, 404, ""},
-		{"/orders/history", nil, 400, ""},
-		{"/orders/history?email=bad", nil, 400, ""},
-		{"/orders/history?email=a@example.com&email=b@example.com", nil, 400, ""},
-		{"/orders/history?email=a%2Bb@example.com", context.DeadlineExceeded, 500, ""},
+		{"/users/a%2Bb@example.com/history", nil, 200, "[]"},
+		{"/users/unknown@example.com/history", nil, 404, ""},
+		{"/users/a+b@example.com/history?extra=1", nil, 400, ""},
+		{"/users/bad/history", nil, 400, ""},
+		{"/users/bad@/history", nil, 400, ""},
+		{"/users/a%2Bb@example.com/history", context.DeadlineExceeded, 500, ""},
 		{"/products/popular", nil, 200, `[{"product_id":1,"name":"Toy","total_sold":4}]`},
 		{"/products/popular?limit=x", nil, 400, ""},
 		{"/products/popular", context.DeadlineExceeded, 500, ""},

@@ -11,6 +11,7 @@ import (
 
 	"go-pet-shop/internal/storage"
 
+	"github.com/go-chi/chi"
 	"github.com/go-chi/render"
 )
 
@@ -60,12 +61,20 @@ func ValidEmail(email string) bool {
 	return err == nil && addr.Address == email && len(email) <= 254
 }
 
-func EmailQuery(w http.ResponseWriter, r *http.Request) (string, bool) {
-	query, err := url.ParseQuery(r.URL.RawQuery)
-	emails := query["email"]
-	if err != nil || len(query) != 1 || len(emails) != 1 || !ValidEmail(emails[0]) {
-		BadRequest(w, r, "One valid email required")
+func EmailFromPath(w http.ResponseWriter, r *http.Request) (string, bool) {
+	email := chi.URLParam(r, "email")
+	// Chi использует RawPath для адресов с экранированными символами.
+	if r.URL.RawPath != "" {
+		decoded, err := url.PathUnescape(email)
+		if err != nil {
+			BadRequest(w, r, "Invalid email encoding")
+			return "", false
+		}
+		email = decoded
+	}
+	if r.URL.RawQuery != "" || !ValidEmail(email) {
+		BadRequest(w, r, "Valid email path parameter required")
 		return "", false
 	}
-	return emails[0], true
+	return email, true
 }

@@ -17,8 +17,8 @@ type Analytics interface {
 }
 
 func RegisterAnalytics(r chi.Router, log *slog.Logger, db Analytics) {
-	r.Get("/orders/history", func(w http.ResponseWriter, r *http.Request) {
-		email, ok := EmailQuery(w, r)
+	r.Get("/users/{email}/history", func(w http.ResponseWriter, r *http.Request) {
+		email, ok := EmailFromPath(w, r)
 		if !ok {
 			return
 		}

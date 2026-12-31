@@ -12,6 +12,7 @@ import (
 	"go-pet-shop/internal/models"
 	"go-pet-shop/internal/storage"
 
+	"github.com/go-chi/chi"
 	"github.com/stretchr/testify/require"
 )
 
@@ -48,13 +49,13 @@ func TestUsers(t *testing.T) {
 		{"POST", "/users", `{"name":"Ann","email":"invalid"}`, nil, 400},
 		{"GET", "/users", "", nil, 200},
 		{"GET", "/users", "", dbErr, 500},
-		{"GET", "/users?email=ann@example.com", "", nil, 200},
-		{"GET", "/users?email=ann@example.com", "", storage.ErrNotFound, 404},
-		{"GET", "/users?email=ann@example.com", "", dbErr, 500},
-		{"GET", "/users?email=", "", nil, 400},
-		{"GET", "/users?email=invalid", "", nil, 400},
-		{"GET", "/users?email=%XX", "", nil, 400},
-		{"GET", "/users?email=a@b.com&email=c@d.com", "", nil, 400},
+		{"GET", "/users/ann@example.com", "", nil, 200},
+		{"GET", "/users/ann@example.com", "", storage.ErrNotFound, 404},
+		{"GET", "/users/ann@example.com", "", dbErr, 500},
+		{"GET", "/users?x=", "", nil, 400},
+		{"GET", "/users/invalid", "", nil, 400},
+		{"GET", "/users/ann%40example.com", "", nil, 200},
+		{"GET", "/users/ann@example.com?extra=1", "", nil, 400},
 		{"GET", "/users?name=Ann", "", nil, 400},
 	} {
 		t.Run(tc.method+" "+tc.path+" "+http.StatusText(tc.status), func(t *testing.T) {
@@ -62,11 +63,9 @@ func TestUsers(t *testing.T) {
 			h := New(slog.Default(), store)
 			w := httptest.NewRecorder()
 			req := httptest.NewRequest(tc.method, tc.path, strings.NewReader(tc.body))
-			if tc.method == "GET" {
-				h.GetAllUsers(w, req)
-			} else {
-				h.CreateUser(w, req)
-			}
+			r := chi.NewRouter()
+			h.RegisterRoutes(r)
+			r.ServeHTTP(w, req)
 			require.Equal(t, tc.status, w.Code)
 			require.NotContains(t, w.Body.String(), dbErr.Error())
 			if tc.status < 300 {
