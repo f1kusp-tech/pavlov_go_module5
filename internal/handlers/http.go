@@ -30,6 +30,13 @@ func BadRequest(w http.ResponseWriter, r *http.Request, message string) {
 
 func StorageError(w http.ResponseWriter, r *http.Request, log *slog.Logger, err error) {
 	switch {
+	case errors.Is(err, storage.ErrInsufficientStock), errors.Is(err, storage.ErrOrderPaid):
+		render.Status(r, http.StatusConflict)
+		message := "Insufficient stock"
+		if errors.Is(err, storage.ErrOrderPaid) {
+			message = "Order already paid"
+		}
+		render.JSON(w, r, map[string]string{"error": message})
 	case errors.Is(err, storage.ErrProductInUse):
 		render.Status(r, http.StatusConflict)
 		render.JSON(w, r, map[string]string{"error": "Product is referenced by an order"})

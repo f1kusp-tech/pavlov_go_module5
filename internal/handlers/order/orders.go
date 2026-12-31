@@ -15,6 +15,7 @@ import (
 )
 
 type Orders interface {
+	PlaceOrder(context.Context, string, []models.OrderItem) (int, error)
 	CreateOrder(context.Context, models.Order) (int, error)
 	AddOrderItem(context.Context, models.OrderItem) error
 	GetOrderByID(context.Context, int) (models.Order, error)
@@ -32,6 +33,7 @@ func New(log *slog.Logger, storage Orders) *Handler {
 }
 
 func (h *Handler) RegisterRoutes(r chi.Router) {
+	r.Post("/orders/checkout", h.PlaceOrder)
 	r.Post("/orders", h.CreateOrder)
 	r.Get("/orders", h.GetOrdersByUserEmail)
 	r.Get("/orders/{id}", h.GetOrderByID)
@@ -132,4 +134,36 @@ func (h *Handler) GetOrderItemsByOrderID(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	render.JSON(w, r, items)
+}
+
+func (h *Handler) PlaceOrder(w http.ResponseWriter, r *http.Request) {
+	var input struct {
+		Email string `json:"email"`
+		Items []struct {
+			ProductID int32 `json:"product_id"`
+			Quantity  int32 `json:"quantity"`
+		} `json:"items"`
+	}
+	if !handlers.Decode(w, r, &input) {
+		return
+	}
+	if !handlers.ValidEmail(input.Email) || len(input.Items) == 0 {
+		handlers.BadRequest(w, r, "Valid email and non-empty items required")
+		return
+	}
+	items := make([]models.OrderItem, 0, len(input.Items))
+	for _, i := range input.Items {
+		if i.ProductID <= 0 || i.Quantity <= 0 {
+			handlers.BadRequest(w, r, "Positive product_id and quantity required")
+			return
+		}
+		items = append(items, models.OrderItem{ProductID: int(i.ProductID), Quantity: int(i.Quantity)})
+	}
+	id, err := h.storage.PlaceOrder(r.Context(), input.Email, items)
+	if err != nil {
+		handlers.StorageError(w, r, h.log, err)
+		return
+	}
+	render.Status(r, http.StatusCreated)
+	render.JSON(w, r, map[string]int{"id": id})
 }

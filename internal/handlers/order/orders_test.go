@@ -48,6 +48,10 @@ func TestOrders(t *testing.T) {
 		code               int
 		want               string
 	}{
+		{"POST", "/orders/checkout", `{"email":"a@example.com","items":[{"product_id":2,"quantity":1}]}`, 201, `{"id":9}`},
+		{"POST", "/orders/checkout", `{"email":"a@example.com","items":[{"product_id":2,"quantity":3}]}`, 409, ""},
+		{"POST", "/orders/checkout", `{"email":"a@example.com","items":[]}`, 400, ""},
+		{"POST", "/orders/checkout", `{"email":"a@example.com","items":[{"product_id":2,"quantity":-1}]}`, 400, ""},
 		{"POST", "/orders", `{"user_id":3}`, 201, `{"id":7}`},
 		{"POST", "/orders", `{"user_id":0}`, 400, ""},
 		{"POST", "/orders", `{"user_id":3,"total_price":1}`, 400, ""},
@@ -74,4 +78,14 @@ func TestOrders(t *testing.T) {
 			}
 		})
 	}
+}
+
+func (f fakeOrders) PlaceOrder(_ context.Context, email string, items []models.OrderItem) (int, error) {
+	require.Equal(f.t, "a@example.com", email)
+	require.Len(f.t, items, 1)
+	require.Equal(f.t, 2, items[0].ProductID)
+	if items[0].Quantity > 1 {
+		return 0, storage.ErrInsufficientStock
+	}
+	return 9, nil
 }

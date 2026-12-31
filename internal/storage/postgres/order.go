@@ -38,7 +38,9 @@ func (s *Storage) AddOrderItem(ctx context.Context, item models.OrderItem) error
 	cmd, err := s.db.Exec(ctx, `
  WITH added AS (
    INSERT INTO order_items (order_id, product_id, quantity)
-   SELECT $1, id, $3 FROM products WHERE id = $2
+   SELECT o.id, p.id, $3 FROM orders o CROSS JOIN products p
+   WHERE o.id=$1 AND p.id=$2
+     AND NOT EXISTS (SELECT 1 FROM transactions WHERE order_id=o.id AND status='paid')
    RETURNING order_id, product_id, quantity
  )
  UPDATE orders AS o
@@ -52,6 +54,13 @@ func (s *Storage) AddOrderItem(ctx context.Context, item models.OrderItem) error
 		return fmt.Errorf("add order item: %w", err)
 	}
 	if cmd.RowsAffected() == 0 {
+		var paid bool
+		if err := s.db.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM transactions WHERE order_id=$1 AND status='paid')", item.OrderID).Scan(&paid); err != nil {
+			return fmt.Errorf("check payment: %w", err)
+		}
+		if paid {
+			return storage.ErrOrderPaid
+		}
 		return storage.ErrNotFound
 	}
 	return nil
