@@ -59,9 +59,9 @@ func TestOrders(t *testing.T) {
 		{"GET", "/orders/9", "", 500, ""},
 		{"GET", "/orders/7/items", "", 200, "[]"},
 		{"GET", "/orders/-1/items", "", 400, ""},
-		{"GET", "/orders?email=a%2Bb@example.com", "", 200, "[]"},
-		{"GET", "/orders?email=x", "", 400, ""},
-		{"GET", "/orders", "", 400, ""},
+		{"GET", "/users/a%2Bb@example.com/orders", "", 200, "[]"},
+		{"GET", "/users/x/orders", "", 400, ""},
+		{"GET", "/users/a+b@example.com/orders", "", 200, "[]"},
 	} {
 		t.Run(tc.method+" "+tc.path, func(t *testing.T) {
 			router := chi.NewRouter()

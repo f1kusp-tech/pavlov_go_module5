@@ -4,13 +4,12 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
-
-	"net/url"
 	"strings"
 
 	"go-pet-shop/internal/handlers"
 	"go-pet-shop/internal/models"
 
+	"github.com/go-chi/chi"
 	"github.com/go-chi/render"
 )
 
@@ -26,6 +25,12 @@ type Handler struct {
 }
 
 func New(log *slog.Logger, storage Users) *Handler { return &Handler{log: log, storage: storage} }
+
+func (h *Handler) RegisterRoutes(r chi.Router) {
+	r.Post("/users", h.CreateUser)
+	r.Get("/users", h.GetAllUsers)
+	r.Get("/users/{email}", h.GetUserByEmail)
+}
 
 func (h *Handler) CreateUser(w http.ResponseWriter, r *http.Request) {
 	var u models.User
@@ -48,13 +53,8 @@ func (h *Handler) CreateUser(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) GetAllUsers(w http.ResponseWriter, r *http.Request) {
-	query, err := url.ParseQuery(r.URL.RawQuery)
-	if err != nil || len(query) > 1 || (len(query) == 1 && !query.Has("email")) {
-		handlers.BadRequest(w, r, "Invalid email query")
-		return
-	}
-	if query.Has("email") {
-		h.GetUserByEmail(w, r)
+	if r.URL.RawQuery != "" {
+		handlers.BadRequest(w, r, "No query parameters expected")
 		return
 	}
 	users, err := h.storage.GetAllUsers(r.Context())
@@ -66,12 +66,11 @@ func (h *Handler) GetAllUsers(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) GetUserByEmail(w http.ResponseWriter, r *http.Request) {
-	emails := r.URL.Query()["email"]
-	if len(emails) != 1 || !handlers.ValidEmail(emails[0]) {
-		handlers.BadRequest(w, r, "Valid email required")
+	email, ok := handlers.EmailFromPath(w, r)
+	if !ok {
 		return
 	}
-	u, err := h.storage.GetUserByEmail(r.Context(), emails[0])
+	u, err := h.storage.GetUserByEmail(r.Context(), email)
 	if err != nil {
 		handlers.StorageError(w, r, h.log, err)
 		return

@@ -47,11 +47,11 @@ curl -i http://127.0.0.1:8080/health
 | DELETE | `/products/{id}` | Подтверждение удаления |
 | POST | `/users` | Регистрация пользователя с уникальным email |
 | GET | `/users` | Все пользователи в порядке ID |
-| GET | `/users?email=ann@example.com` | Один пользователь по точному адресу |
+| GET | `/users/{email}` | Один пользователь по точному адресу |
 | POST | `/orders` | Создать пустой заказ и получить его ID |
 | POST | `/orders/{id}/items` | Добавить позицию |
 | GET | `/orders/{id}` | Получить заказ с суммой и временем создания |
-| GET | `/orders?email=ann@example.com` | Все заказы пользователя по возрастанию ID |
+| GET | `/users/{email}/orders` | Все заказы пользователя по возрастанию ID |
 | GET | `/orders/{id}/items` | Позиции заказа по возрастанию ID |
 
 При создании и замене товара обязательны непустое название, неотрицательная цена и целочисленный остаток от нуля. Цена передаётся числом в обычной десятичной записи, например `12.50`. Тип `pgtype.Numeric` сохраняет точность PostgreSQL `NUMERIC`.
@@ -63,7 +63,7 @@ base=http://127.0.0.1:8080
 curl -i -H 'Content-Type: application/json' -d '{"name":"Миска","price":299.90,"stock":5}' "$base/products"
 curl -i "$base/products"
 curl -i -H 'Content-Type: application/json' -d '{"name":"Анна","email":"ann@example.com"}' "$base/users"
-curl -i -G --data-urlencode 'email=ann@example.com' "$base/users"
+curl -i "$base/users/ann@example.com"
 ```
 
 Создание возвращает `201`, остальные успешные операции — `200`. Некорректные данные и повторная регистрация email возвращают `400`, отсутствующая запись — `404`, внутренняя ошибка — `500`. Пустые списки возвращаются как `[]`.
@@ -78,7 +78,7 @@ curl -H 'Content-Type: application/json' -d '{"user_id":1}' "$api/orders"
 curl -H 'Content-Type: application/json' -d '{"product_id":1,"quantity":2}' "$api/orders/1/items"
 curl "$api/orders/1"
 curl "$api/orders/1/items"
-curl -G --data-urlencode 'email=ann@example.com' "$api/orders"
+curl "$api/users/ann@example.com/orders"
 ```
 
 Сумма нового заказа равна нулю. Каждое добавление создаёт отдельную позицию и увеличивает сумму на текущую цену товара, умноженную на количество. В v2 нет списания остатков и оплаты. Удаление товара, который уже входит в заказ, возвращает HTTP 409.
