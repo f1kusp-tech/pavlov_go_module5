@@ -61,6 +61,7 @@ func main() {
 	router.Post("/users", userHandler.CreateUser)
 	router.Get("/users", userHandler.GetAllUsers)
 	order.New(log, storage).RegisterRoutes(router)
+	handlers.RegisterAnalytics(router, log, storage)
 
 	// Settings and started server
 	srv := &http.Server{

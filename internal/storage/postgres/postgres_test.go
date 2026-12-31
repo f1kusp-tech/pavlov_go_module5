@@ -133,6 +133,8 @@ func TestPostgres(t *testing.T) {
 
 	t.Run("checkout", func(t *testing.T) { testCheckout(t, s) })
 
+	t.Run("analytics", func(t *testing.T) { testAnalytics(t, s) })
+
 	t.Run("query deadline", func(t *testing.T) {
 		// Hold the only connection so the next operation must wait for its deadline.
 		limited, err := New(ctx, dsn+"&pool_max_conns=1", 5*time.Second)

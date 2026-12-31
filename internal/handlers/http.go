@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/mail"
+	"net/url"
 
 	"go-pet-shop/internal/storage"
 
@@ -57,4 +58,14 @@ func StorageError(w http.ResponseWriter, r *http.Request, log *slog.Logger, err 
 func ValidEmail(email string) bool {
 	addr, err := mail.ParseAddress(email)
 	return err == nil && addr.Address == email && len(email) <= 254
+}
+
+func EmailQuery(w http.ResponseWriter, r *http.Request) (string, bool) {
+	query, err := url.ParseQuery(r.URL.RawQuery)
+	emails := query["email"]
+	if err != nil || len(query) != 1 || len(emails) != 1 || !ValidEmail(emails[0]) {
+		BadRequest(w, r, "One valid email required")
+		return "", false
+	}
+	return emails[0], true
 }

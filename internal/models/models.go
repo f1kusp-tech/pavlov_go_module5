@@ -32,3 +32,22 @@ type OrderItem struct {
 	ProductID int `json:"product_id"`
 	Quantity  int `json:"quantity"`
 }
+
+type OrderDetail struct {
+	Order
+	Items        []OrderItem   `json:"items"`
+	Transactions []Transaction `json:"transactions"`
+}
+
+type Transaction struct {
+	ID        int            `json:"id"`
+	Amount    pgtype.Numeric `json:"amount"`
+	Status    string         `json:"status"`
+	CreatedAt time.Time      `json:"created_at"`
+}
+
+type PopularProduct struct {
+	ProductID int    `json:"product_id"`
+	Name      string `json:"name"`
+	TotalSold int64  `json:"total_sold"`
+}
