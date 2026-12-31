@@ -30,6 +30,8 @@ func testAnalytics(t *testing.T, s *Storage) {
 	require.NoError(t, err)
 	b, err := s.CreateProduct(ctx, product)
 	require.NoError(t, err)
+	c, err := s.CreateProduct(ctx, product)
+	require.NoError(t, err)
 	draft, err := s.CreateOrder(ctx, models.Order{UserID: u.ID})
 	require.NoError(t, err)
 	require.NoError(t, s.AddOrderItem(ctx, models.OrderItem{OrderID: draft, ProductID: b, Quantity: 10}))
@@ -57,8 +59,46 @@ func testAnalytics(t *testing.T, s *Storage) {
 	require.Equal(t, []models.Transaction{}, history[2].Transactions)
 	require.Equal(t, empty, history[3].ID)
 	require.Equal(t, []models.OrderItem{}, history[3].Items)
-	products, err := s.GetPopularProducts(ctx)
+
+	// Сравниваем только созданные здесь товары, сохраняя порядок из SQL.
+	checkRanking := func(want ...models.PopularProduct) {
+		t.Helper()
+		products, err := s.GetPopularProducts(ctx)
+		require.NoError(t, err)
+		var got []models.PopularProduct
+		for _, p := range products {
+			if p.ProductID == a || p.ProductID == b || p.ProductID == c {
+				got = append(got, p)
+			}
+		}
+		require.Equal(t, want, got)
+	}
+	topA := models.PopularProduct{ProductID: a, Name: "Toy", TotalSold: 5}
+	topB := models.PopularProduct{ProductID: b, Name: "Toy", TotalSold: 5}
+	checkRanking(topA, topB)
+
+	// Повторная оплата не удваивает продажи, а неуспешная не создаёт их.
+	_, err = s.db.Exec(ctx, `INSERT INTO transactions(order_id,amount,status)
+ VALUES ($1,2.32,'paid'), ($2,0,'failed')`, first, draft)
 	require.NoError(t, err)
-	require.GreaterOrEqual(t, len(products), 2)
-	require.Equal(t, []models.PopularProduct{{ProductID: a, Name: "Toy", TotalSold: 5}, {ProductID: b, Name: "Toy", TotalSold: 5}}, products[:2])
+	checkRanking(topA, topB)
+	history, err = s.GetUserOrderHistory(ctx, email)
+	require.NoError(t, err)
+	require.Len(t, history, 4)
+	require.Len(t, history[1].Transactions, 3)
+	require.Len(t, history[1].Items, 2)
+
+	other := "other-history@example.com"
+	require.NoError(t, s.CreateUser(ctx, models.User{Name: "Bob", Email: other}))
+	id, err := s.PlaceOrder(ctx, other, []models.OrderItem{
+		{ProductID: b, Quantity: 1}, {ProductID: b, Quantity: 2}, {ProductID: c, Quantity: 1},
+	})
+	require.NoError(t, err)
+	topB.TotalSold += 3
+	checkRanking(topB, topA, models.PopularProduct{ProductID: c, Name: "Toy", TotalSold: 1})
+	history, err = s.GetUserOrderHistory(ctx, other)
+	require.NoError(t, err)
+	require.Len(t, history, 1)
+	require.Equal(t, id, history[0].ID)
+	require.Len(t, history[0].Items, 3)
 }

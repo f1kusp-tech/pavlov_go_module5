@@ -49,7 +49,8 @@ func (s *Storage) GetUserOrderHistory(ctx context.Context, email string) ([]mode
 			return nil, fmt.Errorf("scan order history: %w", err)
 		}
 		if id == nil {
-			return []models.OrderDetail{}, nil
+			history = []models.OrderDetail{}
+			continue
 		}
 		detail.ID = *id
 		if created != nil {
