@@ -2,8 +2,10 @@
 services:
   postgres:
     image: postgres:16
-    env_file:
-      - .env
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-pass}
     ports:
       - "127.0.0.1:${DB_PORT:-55432}:5432"
     volumes:
@@ -11,18 +13,17 @@ services:
     networks:
       - monitoring
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-postgres}"]
       interval: 5s
       timeout: 3s
       retries: 5
 
   app:
     build: .
-    env_file:
-      - .env
     environment:
       - APP_ENV=dev
-      - DATABASE_URL=postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?sslmode=disable
+      - DB_TIMEOUT=${DB_TIMEOUT:-10s}
+      - DATABASE_URL=postgres://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-pass}@postgres:5432/${POSTGRES_DB:-postgres}?sslmode=disable
     ports:
       - "127.0.0.1:${APP_PORT:-8080}:8080"
     networks:
